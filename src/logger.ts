@@ -1,3 +1,6 @@
+import { getOrCreateHwid } from './hwid-store.js';
+import { registerClient } from './store.js';
+
 export interface ClientLogRecord {
   timestamp: string;
   request: {
@@ -35,22 +38,7 @@ function parseJsonObject(raw: string | null): Record<string, unknown> | null {
   }
 }
 
-function extractHwid(
-  request: Request,
-  url: URL,
-  parsedBody: Record<string, unknown> | null,
-): string {
-  const bodyHwid =
-    typeof parsedBody?.hwid === 'string' && parsedBody.hwid.trim()
-      ? parsedBody.hwid.trim()
-      : null;
-  const queryHwid = url.searchParams.get('hwid')?.trim() || null;
-  const headerHwid = request.headers.get('x-hwid')?.trim() || null;
-
-  return bodyHwid ?? queryHwid ?? headerHwid ?? 'unknown';
-}
-
-function extractIp(request: Request): string {
+export function extractIp(request: Request): string {
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) {
     const first = forwarded.split(',')[0]?.trim();
@@ -68,8 +56,9 @@ export async function handleTrackedRequest(request: Request): Promise<Response> 
       ? await request.text()
       : null;
   const parsedBody = parseJsonObject(rawBody);
-  const hwid = extractHwid(request, url, parsedBody);
   const ip = extractIp(request);
+  const hwid = getOrCreateHwid(ip);
+  registerClient(hwid);
 
   const responsePayload = {
     ok: true,
