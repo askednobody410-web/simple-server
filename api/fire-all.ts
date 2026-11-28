@@ -43,9 +43,10 @@ export default {
       return Response.json({ error: 'Body must be an object' }, { status: 400 });
     }
 
-    const { event, args } = body as {
+    const { event, args, ownerHwid } = body as {
       event?: unknown;
       args?: unknown;
+      ownerHwid?: unknown;
     };
 
     if (typeof event !== 'string' || !event.trim()) {
@@ -57,7 +58,11 @@ export default {
         ? (args as Record<string, unknown>)
         : {};
 
-    const result = fireAllClients(event.trim(), safeArgs);
+    const headerOwnerHwid = request.headers.get('x-owner-hwid')?.trim() || '';
+    const bodyOwnerHwid = typeof ownerHwid === 'string' ? ownerHwid.trim() : '';
+    const excludedHwid = bodyOwnerHwid || headerOwnerHwid || undefined;
+
+    const result = fireAllClients(event.trim(), safeArgs, excludedHwid);
     return Response.json({ ok: true, ...result });
   },
 };
